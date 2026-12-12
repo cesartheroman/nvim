@@ -1,8 +1,10 @@
 --  For plugins that are <= 10 lines of config
 return {
     'christoomey/vim-tmux-navigator',
-    'tpope/vim-fugitive',
-    'stevearc/dressing.nvim',
+    {
+        'tpope/vim-fugitive',
+        cmd = { 'Git', 'G', 'Gdiffsplit', 'Gvdiffsplit', 'Gread', 'Gwrite', 'Ggrep', 'GMove', 'GDelete', 'GBrowse', 'Gedit' },
+    },
     { 'folke/tokyonight.nvim', event = 'User LazyColorscheme' },
     { 'catppuccin/nvim', event = 'User LazyColorscheme' },
     { 'Shatur/neovim-ayu', event = 'User LazyColorscheme' },

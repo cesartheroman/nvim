@@ -5,8 +5,67 @@ return {
     -- Use the `dependencies` key to specify the dependencies of a particular plugin
     -- Fuzzy Finder (files, lsp, etc)
     'nvim-telescope/telescope.nvim',
-    event = 'VeryLazy',
+    cmd = 'Telescope',
     branch = '0.1.x',
+    -- Loaded on first use of any key below (or `require('telescope...')` from other plugins)
+    -- stylua: ignore
+    keys = {
+        { '<leader>sh', function() require('telescope.builtin').help_tags() end, desc = '[S]earch [H]elp' },
+        { '<leader>sk', function() require('telescope.builtin').keymaps() end, desc = '[S]earch [K]eymaps' },
+        { '<leader>sf', function() require('telescope.builtin').find_files() end, desc = '[S]earch [F]iles' },
+        { '<leader>st', function() require('telescope.builtin').builtin() end, desc = '[S]earch [T]elescope' },
+        { '<leader>sw', function() require('telescope.builtin').grep_string() end, desc = '[S]earch current [W]ord' },
+        { '<leader>sg', function() require('telescope.builtin').live_grep() end, desc = '[S]earch by [G]rep' },
+        { '<leader>sd', function() require('telescope.builtin').diagnostics() end, desc = '[S]earch [D]iagnostics' },
+        { '<leader>sr', function() require('telescope.builtin').resume() end, desc = '[S]earch [R]esume' },
+        { '<leader>s.', function() require('telescope.builtin').oldfiles() end, desc = '[S]earch Recent Files ("." for repeat)' },
+        { '<leader>/', function() require('telescope.builtin').buffers() end, desc = '[/] Find existing buffers' },
+        { '<leader>gf', function() require('telescope.builtin').git_files() end, desc = '[G]it [F]iles' },
+        {
+            '<leader><space>',
+            function()
+                require('telescope.builtin').current_buffer_fuzzy_find(
+                    require('telescope.themes').get_dropdown({ winblend = 10, previewer = false })
+                )
+            end,
+            desc = '[ ] Fuzzily search in current buffer',
+        },
+        {
+            '<leader>s/',
+            function()
+                require('telescope.builtin').live_grep({ grep_open_files = true, prompt_title = 'Live Grep in Open Files' })
+            end,
+            desc = '[S]earch [/] in Open Files',
+        },
+        {
+            '<leader>sn',
+            function() require('telescope.builtin').find_files({ cwd = vim.fn.stdpath('config') }) end,
+            desc = '[S]earch [N]eovim files',
+        },
+        {
+            '<leader>uc',
+            function()
+                -- Load the lazy-loaded colorschemes, then open the picker
+                vim.cmd('doautocmd User LazyColorscheme')
+                require('telescope.builtin').colorscheme({ enable_preview = true })
+            end,
+            desc = 'Colorscheme with preview',
+        },
+    },
+    init = function()
+        -- Telescope is lazy, so route the first vim.ui.select() call (e.g. code actions)
+        -- through a stub that loads it; telescope-ui-select then replaces vim.ui.select.
+        local original_select = vim.ui.select
+        local stub
+        stub = function(...)
+            require('lazy').load({ plugins = { 'telescope.nvim' } })
+            if vim.ui.select == stub then
+                vim.ui.select = original_select -- ui-select failed to load; avoid recursion
+            end
+            return vim.ui.select(...)
+        end
+        vim.ui.select = stub
+    end,
     dependencies = {
         'nvim-lua/plenary.nvim',
         { -- If encountering errors, see telescope-fzf-native README for installation instructions
@@ -97,51 +156,5 @@ return {
         pcall(require('telescope').load_extension, 'fzf')
         pcall(require('telescope').load_extension, 'ui-select')
 
-        -- See `:help telescope.builtin`
-        local builtin = require('telescope.builtin')
-        vim.keymap.set('n', '<leader>sh', builtin.help_tags, { desc = '[S]earch [H]elp' })
-        vim.keymap.set('n', '<leader>sk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
-        vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = '[S]earch [F]iles' })
-        vim.keymap.set('n', '<leader>st', builtin.builtin, { desc = '[S]earch [T]elescope' })
-        vim.keymap.set('n', '<leader>sw', builtin.grep_string, { desc = '[S]earch current [W]ord' })
-        vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = '[S]earch by [G]rep' })
-        vim.keymap.set('n', '<leader>sd', builtin.diagnostics, { desc = '[S]earch [D]iagnostics' })
-        vim.keymap.set('n', '<leader>sr', builtin.resume, { desc = '[S]earch [R]esume' })
-        vim.keymap.set('n', '<leader>s.', builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
-        vim.keymap.set('n', '<leader>/', builtin.buffers, { desc = '[/] Find existing buffers' })
-        vim.keymap.set('n', '<leader>gf', builtin.git_files, { desc = '[G]it [F]iles' })
-
-        -- Slightly advanced example of overriding default behavior and theme
-        vim.keymap.set('n', '<leader><space>', function()
-            -- You can pass additional configuration to Telescope to change the theme, layout, etc.
-            builtin.current_buffer_fuzzy_find(require('telescope.themes').get_dropdown({
-                winblend = 10,
-                previewer = false,
-            }))
-        end, { desc = '[ ] Fuzzily search in current buffer' })
-
-        -- It's also possible to pass additional configuration options.
-        --  See `:help telescope.builtin.live_grep()` for information about particular keys
-        vim.keymap.set('n', '<leader>s/', function()
-            builtin.live_grep({
-                grep_open_files = true,
-                prompt_title = 'Live Grep in Open Files',
-            })
-        end, { desc = '[S]earch [/] in Open Files' })
-
-        -- Shortcut for searching your Neovim configuration files
-        vim.keymap.set('n', '<leader>sn', function()
-            builtin.find_files({ cwd = vim.fn.stdpath('config') })
-        end, { desc = '[S]earch [N]eovim files' })
-
-        -- Start lazy color scheme picker
-        local function openColorschemePickerWithEvent()
-            -- Trigger the User LazyColorscheme event
-            vim.cmd('doautocmd User LazyColorscheme')
-            -- Then open the colorscheme picker
-            builtin.colorscheme({ enable_preview = true })
-        end
-        -- Set the keymap to call the function
-        vim.keymap.set('n', '<leader>uc', openColorschemePickerWithEvent, { desc = 'Colorscheme with preview' })
     end,
 }

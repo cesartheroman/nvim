@@ -19,8 +19,11 @@ vim.opt.mouse = 'a'
 vim.opt.showmode = false
 
 --  Sync clipboard between OS and Neovim.
+--  Scheduled after startup because detecting the clipboard provider is slow on macOS.
 --  See `:help 'clipboard'`
-vim.opt.clipboard = 'unnamedplus'
+vim.schedule(function()
+    vim.opt.clipboard = 'unnamedplus'
+end)
 
 -- Enable break indent
 vim.opt.breakindent = true
