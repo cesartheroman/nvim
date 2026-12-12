@@ -20,7 +20,7 @@ return {
 
             map('<leader>gp', gitsigns.preview_hunk, '[G]it [P]review Hunk')
             map('<leader>gb', gitsigns.toggle_current_line_blame, '[G]it [B]lame (toggle inline)')
-            map('<leader>gB', gitsigns.blame_line, '[G]it [B]lame pop-up')
+            map('<leader>gbp', gitsigns.blame_line, 'Show [G]it [B]lame [P]op-up')
             map('<leader>gsh', gitsigns.stage_hunk, '[G]it [S]tage [H]unk (toggle)')
             map('<leader>gsu', gitsigns.reset_hunk, '[G]it reset hunk (discards changes)')
             map('<leader>gsb', gitsigns.stage_buffer, '[G]it [S]tage [B]uffer')
