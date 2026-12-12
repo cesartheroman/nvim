@@ -22,21 +22,6 @@ return {
             },
         })
 
-        -- Setup mason with list of servers to install
-        require('mason-lspconfig').setup({
-            ensure_installed = {
-                'lua_ls',
-                'ts_ls',
-                'pyright',
-                'jedi_language_server',
-                'gopls',
-                'ruby_lsp',
-                'intelephense',
-            },
-            -- auto-install configured servers (with lspconfig)
-            automatic_installation = true, -- not the same as ensure_installed
-        })
-
         -- For formatting
         require('mason-tool-installer').setup({
             ensure_installed = {
