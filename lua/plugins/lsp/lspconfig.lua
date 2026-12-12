@@ -125,9 +125,7 @@ return {
         })
 
         vim.diagnostic.config({
-            virtual_text = {
-                enable = true,
-            },
+            virtual_text = true,
             severity_sort = true,
             signs = {
                 text = {
@@ -183,9 +181,14 @@ return {
                 end,
             },
 
+            -- Python: pyright for types/hover/completion, ruff for linting + import sorting.
+            -- Formatting goes through conform (ruff_format / ruff_organize_imports).
             pyright = {
                 capabilities = capabilities,
                 settings = {
+                    pyright = {
+                        disableOrganizeImports = true, -- ruff handles imports
+                    },
                     python = {
                         analysis = {
                             typeCheckingMode = 'basic',
@@ -194,45 +197,12 @@ return {
                         },
                     },
                 },
-                on_attach = function(client)
-                    -- Disable Pyright's hover in favor of jedi_language_server's
-                    client.server_capabilities.hoverProvider = false
-                    client.server_capabilities.completionProvider = {
-                        triggerCharacters = { '.', '_' }, -- Keep basic completion trigger
-                        resolveProvider = false, -- Disable resolution for simpler completions
-                    }
-                end,
             },
 
-            jedi_language_server = {
-                capabilities = capabilities,
-                settings = {
-                    jedi = {
-                        hover = {
-                            enable = true,
-                        },
-                        -- Disable diagnostics in favor of pyright's
-                        diagnostics = {
-                            enable = false,
-                            undefinedFunctions = false,
-                            undefinedVariables = false,
-                        },
-                        -- Disable completions in favor of pyright's
-                        completion = {
-                            enable = false,
-                        },
-                    },
-                },
-                on_attach = function(client, bufnr)
-                    -- Disable everything except hover
-                    client.server_capabilities.completionProvider = false
-                    client.server_capabilities.definitionProvider = false
-                    client.server_capabilities.referencesProvider = false
-                    client.server_capabilities.renameProvider = false
-                    client.server_capabilities.signatureHelpProvider = false
-
-                    -- Set up hover keymap
-                    vim.keymap.set('n', 'K', vim.lsp.buf.hover, { buffer = bufnr, desc = 'Hover Documentation' })
+            ruff = {
+                on_attach = function(client)
+                    -- Keep pyright's hover (ruff's is minimal)
+                    client.server_capabilities.hoverProvider = false
                 end,
             },
 
@@ -257,27 +227,6 @@ return {
                         },
                     },
                 },
-                on_attach = function(client)
-                    -- Disable in favor of solargraph's completion
-                    client.server_capabilities.completionProvider = nil
-                end,
-            },
-
-            solargraph = {
-                cmd = { 'solargraph', 'stdio' },
-                filetypes = { 'ruby', 'eruby' },
-                root_markers = { 'Gemfile', '.git' },
-                settings = {
-                    solargraph = {
-                        -- Disable everything in favor of ruby_lsp, except completion
-                        completion = true,
-                        diagnostics = false,
-                        formatting = false,
-                        autoformat = false,
-                        rubocop = { enabled = false },
-                    },
-                },
-                capabilities = vim.tbl_deep_extend('force', {}, capabilities, {}),
             },
 
             intelephense = {
@@ -325,7 +274,7 @@ return {
                 },
             },
 
-            emmet_ls = {
+            emmet_language_server = {
                 capabilities = capabilities,
                 filetypes = {
                     'typescriptreact',

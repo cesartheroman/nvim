@@ -6,7 +6,7 @@ return {
     -- Fuzzy Finder (files, lsp, etc)
     'nvim-telescope/telescope.nvim',
     cmd = 'Telescope',
-    branch = '0.1.x',
+    -- master (not 0.1.x): fixes the Neovim 0.11 LSP deprecation warnings
     -- Loaded on first use of any key below (or `require('telescope...')` from other plugins)
     -- stylua: ignore
     keys = {

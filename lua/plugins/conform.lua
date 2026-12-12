@@ -13,7 +13,7 @@ return {
                 typescriptreact = { 'prettier' },
                 html = { 'prettier' },
                 go = { 'gofmt' },
-                python = { 'isort', 'black' },
+                python = { 'ruff_organize_imports', 'ruff_format' },
                 css = { 'prettier' },
                 blade = { 'blade-formatter' },
             },
@@ -22,7 +22,7 @@ return {
         vim.keymap.set({ 'n', 'v' }, '<leader>fo', function()
             conform.format({
                 async = false,
-                lsp_fallback = true,
+                lsp_format = 'fallback',
             })
         end, { desc = '[fo]rmat file' })
     end,

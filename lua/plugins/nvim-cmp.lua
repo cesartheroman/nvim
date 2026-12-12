@@ -116,6 +116,8 @@ return {
 
             -- sources for autocompletion
             sources = cmp.config.sources({
+                -- lazydev: Neovim API completions in Lua files (group 0 = skip LuaLS dupes)
+                { name = 'lazydev', group_index = 0 },
                 { name = 'nvim_lsp', priority = 1000 },
                 { name = 'buffer', priority = 750 }, -- text within current buffer
                 { name = 'path', priority = 500 }, -- file system paths

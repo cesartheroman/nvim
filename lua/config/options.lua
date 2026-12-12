@@ -70,9 +70,6 @@ vim.opt.scrolloff = 8
 -- turn off swapfile
 vim.opt.swapfile = false
 
--- Set completeopt to have a better completion experience
-vim.opt.completeopt = 'menuone,noselect'
-
 -- Allow backspace on indent, end of line or insert mode start position
 vim.opt.backspace = 'indent,eol,start'
 

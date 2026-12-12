@@ -14,8 +14,10 @@ return {
             { '<leader>vm', '<cmd>MaximizerToggle<CR>', desc = '[v]im [m]aximize split' },
         },
     },
-    -- Moved out of codecompanion's dependencies so they load independently
+    -- Native `gc`/`gcc` commenting + correct commentstring for JSX/TSX/etc.
     { 'folke/ts-comments.nvim', event = 'VeryLazy', opts = {} },
+    -- Detects indentation from file contents (respects .editorconfig)
+    { 'NMAC427/guess-indent.nvim', event = { 'BufReadPre', 'BufNewFile' }, opts = {} },
     { 'kylechui/nvim-surround', event = 'VeryLazy', opts = {} },
     {
         'folke/todo-comments.nvim',
