@@ -19,12 +19,13 @@ return {
     config = function()
         require('noice').setup({
             lsp = {
-                -- override markdown rendering so that **cmp** and other plugins use **Treesitter**
+                -- override markdown rendering so LSP hover/docs use **Treesitter**
                 override = {
                     ['vim.lsp.util.convert_input_to_markdown_lines'] = true,
                     ['vim.lsp.util.stylize_markdown'] = true,
-                    ['cmp.entry.get_documentation'] = true, -- requires hrsh7th/nvim-cmp
                 },
+                -- blink.cmp shows signature help itself
+                signature = { enabled = false },
             },
             messages = {
                 enabled = true,
@@ -37,33 +38,6 @@ return {
                         find = 'No information available',
                     },
                     opts = { skip = true },
-                },
-                {
-                    filter = {
-                        event = 'notify',
-                        find = 'position_encoding param is required in vim.lsp.util.make_position_params',
-                    },
-                    opts = {
-                        skip = true,
-                    },
-                },
-                {
-                    filter = {
-                        event = 'notify',
-                        find = 'vim.lsp.util.jump_to_location is deprecated',
-                    },
-                    opts = {
-                        skip = true,
-                    },
-                },
-                {
-                    filter = {
-                        event = 'notify',
-                        find = 'warning: multiple different client offset_encodings detected for buffer, vim.lsp.util._get_offset_encoding() uses the offset_encoding from the first client',
-                    },
-                    opts = {
-                        skip = true,
-                    },
                 },
             },
             -- you can enable a preset for easier configuration

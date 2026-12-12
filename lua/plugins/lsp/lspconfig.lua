@@ -44,6 +44,7 @@ return {
             callback = function(event)
                 -- In this case, we create a function that lets us more easily define mappings specific
                 -- for LSP related items. It sets the mode, buffer and description for us each time.
+                -- Telescope functions are wrapped so Telescope only loads when a key is pressed
                 local map = function(keys, func, desc)
                     vim.keymap.set('n', keys, func, { buffer = event.buf, desc = 'LSP: ' .. desc })
                 end
@@ -51,27 +52,27 @@ return {
                 -- Jump to the definition of the word under your cursor.
                 --  This is where a variable was first declared, or where a function is defined, etc.
                 --  To jump back, press <C-t>.
-                map('gd', require('telescope.builtin').lsp_definitions, '[G]oto [D]efinition')
+                map('gd', function() require('telescope.builtin').lsp_definitions() end, '[G]oto [D]efinition')
 
                 -- Find references for the word under your cursor.
-                map('gr', require('telescope.builtin').lsp_references, '[G]oto [R]eferences')
+                map('gr', function() require('telescope.builtin').lsp_references() end, '[G]oto [R]eferences')
 
                 -- Jump to the implementation of the word under your cursor.
                 --  Useful when your language has ways of declaring types without an actual implementation.
-                map('gI', require('telescope.builtin').lsp_implementations, '[G]oto [I]mplementation')
+                map('gI', function() require('telescope.builtin').lsp_implementations() end, '[G]oto [I]mplementation')
 
                 -- Jump to the type of the word under your cursor.
                 --  Useful when you're not sure what type a variable is and you want to see
                 --  the definition of its *type*, not where it was *defined*.
-                map('<leader>D', require('telescope.builtin').lsp_type_definitions, 'Type [D]efinition')
+                map('<leader>D', function() require('telescope.builtin').lsp_type_definitions() end, 'Type [D]efinition')
 
                 -- Fuzzy find all the symbols in your current document.
                 --  Symbols are things like variables, functions, types, etc.
-                map('<leader>ds', require('telescope.builtin').lsp_document_symbols, '[D]ocument [S]ymbols')
+                map('<leader>ds', function() require('telescope.builtin').lsp_document_symbols() end, '[D]ocument [S]ymbols')
 
                 -- Fuzzy find all the symbols in your current workspace.
                 --  Similar to document symbols, except searches over your entire project.
-                map('<leader>ws', require('telescope.builtin').lsp_dynamic_workspace_symbols, '[W]orkspace [S]ymbols')
+                map('<leader>ws', function() require('telescope.builtin').lsp_dynamic_workspace_symbols() end, '[W]orkspace [S]ymbols')
 
                 -- Rename the variable under your cursor.
                 --  Most Language Servers support renaming across files, etc.
@@ -96,17 +97,27 @@ return {
                 -- When you move your cursor, the highlights will be cleared (the second autocommand).
                 local client = vim.lsp.get_client_by_id(event.data.client_id)
                 if client and client:supports_method('textDocument/documentHighlight') then
+                    -- One augroup, cleared per buffer, so multiple attached clients
+                    -- (e.g. pyright + jedi) don't stack duplicate autocmds
+                    local highlight_augroup = vim.api.nvim_create_augroup('kickstart-lsp-highlight', { clear = false })
+                    vim.api.nvim_clear_autocmds({ group = highlight_augroup, buffer = event.buf })
                     vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
                         buffer = event.buf,
-                        callback = function()
-                            vim.lsp.buf.document_highlight()
-                        end,
+                        group = highlight_augroup,
+                        callback = vim.lsp.buf.document_highlight,
                     })
 
                     vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
                         buffer = event.buf,
-                        callback = function()
+                        group = highlight_augroup,
+                        callback = vim.lsp.buf.clear_references,
+                    })
+
+                    vim.api.nvim_create_autocmd('LspDetach', {
+                        group = vim.api.nvim_create_augroup('kickstart-lsp-detach', { clear = true }),
+                        callback = function(event2)
                             vim.lsp.buf.clear_references()
+                            vim.api.nvim_clear_autocmds({ group = 'kickstart-lsp-highlight', buffer = event2.buf })
                         end,
                     })
                 end
@@ -114,9 +125,7 @@ return {
         })
 
         vim.diagnostic.config({
-            virtual_text = {
-                enable = true,
-            },
+            virtual_text = true,
             severity_sort = true,
             signs = {
                 text = {
@@ -130,12 +139,9 @@ return {
 
         -- LSP servers and clients are able to communicate to each other what features they support.
         --  By default, Neovim doesn't support everything that is in the LSP specification.
-        --  When you add nvim-cmp, luasnip, etc. Neovim now has *more* capabilities.
-        --  So, we create new capabilities with nvim cmp, and then broadcast that to the servers.
-        local capabilities = vim.lsp.protocol.make_client_capabilities()
-        capabilities = vim.tbl_deep_extend('force', capabilities, require('cmp_nvim_lsp').default_capabilities())
-
-        local util = require('lspconfig/util')
+        --  blink.cmp adds completion capabilities (snippets, resolve, etc.), so we merge
+        --  those in and broadcast them to every server.
+        local capabilities = require('blink.cmp').get_lsp_capabilities()
 
         --  Add any additional override configuration in the following tables. Available keys are:
         --  - cmd (table): Override the default command used to start the server
@@ -158,12 +164,9 @@ return {
                             callSnippet = 'Replace',
                         },
                         -- You can toggle below to ignore Lua_LS's noisy `missing-fields` warnings
-                        diagnostics = { disable = { 'missing-fields', 'inject-field' }, globals = 'vim' },
+                        diagnostics = { disable = { 'missing-fields', 'inject-field' }, globals = { 'vim' } },
                     },
-                    workspace = {
-                        -- Make the server aware of Neovim runtime files
-                        library = vim.api.nvim_get_runtime_file('', true),
-                    },
+                    -- Neovim runtime/plugin types are provided by lazydev.nvim
                 },
             },
 
@@ -177,56 +180,28 @@ return {
                 end,
             },
 
+            -- Python: pyright for types/hover/completion, ruff for linting + import sorting.
+            -- Formatting goes through conform (ruff_format / ruff_organize_imports).
             pyright = {
                 capabilities = capabilities,
                 settings = {
+                    pyright = {
+                        disableOrganizeImports = true, -- ruff handles imports
+                    },
                     python = {
                         analysis = {
                             typeCheckingMode = 'basic',
-                            diagnosticMode = 'workspace',
+                            diagnosticMode = 'openFilesOnly', -- 'workspace' analyzes every file in the repo
                             autoImportCompletions = true,
                         },
                     },
                 },
-                on_attach = function(client)
-                    -- Disable Pyright's hover in favor of jedi_language_server's
-                    client.server_capabilities.hoverProvider = false
-                    client.server_capabilities.completionProvider = {
-                        triggerCharacters = { '.', '_' }, -- Keep basic completion trigger
-                        resolveProvider = false, -- Disable resolution for simpler completions
-                    }
-                end,
             },
 
-            jedi_language_server = {
-                capabilities = capabilities,
-                settings = {
-                    jedi = {
-                        hover = {
-                            enable = true,
-                        },
-                        -- Disable diagnostics in favor of pyright's
-                        diagnostics = {
-                            enable = false,
-                            undefinedFunctions = false,
-                            undefinedVariables = false,
-                        },
-                        -- Disable completions in favor of pyright's
-                        completion = {
-                            enable = false,
-                        },
-                    },
-                },
-                on_attach = function(client, bufnr)
-                    -- Disable everything except hover
-                    client.server_capabilities.completionProvider = false
-                    client.server_capabilities.definitionProvider = false
-                    client.server_capabilities.referencesProvider = false
-                    client.server_capabilities.renameProvider = false
-                    client.server_capabilities.signatureHelpProvider = false
-
-                    -- Set up hover keymap
-                    vim.keymap.set('n', 'K', vim.lsp.buf.hover, { buffer = bufnr, desc = 'Hover Documentation' })
+            ruff = {
+                on_attach = function(client)
+                    -- Keep pyright's hover (ruff's is minimal)
+                    client.server_capabilities.hoverProvider = false
                 end,
             },
 
@@ -234,13 +209,14 @@ return {
                 capabilities = capabilities,
                 cmd = { 'gopls' },
                 filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
-                root_dir = util.root_pattern('go.work', 'go.mod', '.git'),
+                root_markers = { 'go.work', 'go.mod', '.git' },
             },
 
             ruby_lsp = {
                 mason = false,
                 cmd = { 'ruby-lsp' },
-                settings = {
+                -- ruby-lsp reads these as initializationOptions, not settings
+                init_options = {
                     formatter = 'rubocop',
                     linters = { 'rubocop' },
                     addonSettings = {
@@ -249,35 +225,14 @@ return {
                             enablePendingMigrationsPrompt = false,
                         },
                     },
-                    capabilities = vim.tbl_deep_extend('force', {}, capabilities, {
-                        -- Disable in favor of solargraph's completion capabilities
-                        completionProvider = false,
-                    }),
                 },
-            },
-
-            solargraph = {
-                cmd = { 'solargraph', 'stdio' },
-                filetypes = { 'ruby', 'eruby' },
-                root_dir = require('lspconfig/util').root_pattern('Gemfile', '.git'),
-                settings = {
-                    solargraph = {
-                        -- Disable everything in favor of ruby_lsp, except completion
-                        completion = true,
-                        diagnostics = false,
-                        formatting = false,
-                        autoformat = false,
-                        rubocop = { enabled = false },
-                    },
-                },
-                capabilities = vim.tbl_deep_extend('force', {}, capabilities, {}),
             },
 
             intelephense = {
                 capabilities = capabilities,
                 cmd = { 'intelephense', '--stdio' },
                 filetypes = { 'php' },
-                root_dir = util.root_pattern('composer.json', '.git'),
+                root_markers = { 'composer.json', '.git' },
                 settings = {
                     intelephense = {
                         diagnostics = {
@@ -305,7 +260,20 @@ return {
                 capabilities = capabilities,
             },
 
-            emmet_ls = {
+            prismals = {},
+
+            -- ESLint via the vscode-eslint language server (only attaches when the
+            -- project has an ESLint config). Code actions: fix / disable rule.
+            eslint = {
+                settings = {
+                    quiet = true, -- Only report errors, not warnings
+                    rulesCustomizations = {
+                        { rule = 'linebreak-style', severity = 'off' },
+                    },
+                },
+            },
+
+            emmet_language_server = {
                 capabilities = capabilities,
                 filetypes = {
                     'typescriptreact',
@@ -317,19 +285,27 @@ return {
             },
         }
 
-        local ensure_installed = vim.tbl_keys(servers or {})
+        -- Shared defaults for every server
+        vim.lsp.config('*', { capabilities = capabilities })
+
+        -- mason-lspconfig v2 removed `handlers`; it now just calls vim.lsp.enable().
+        -- Register our overrides with Neovim's native config so they're merged
+        -- on top of nvim-lspconfig's defaults.
+        local ensure_installed = {}
+        local non_mason = {}
+        for name, server in pairs(servers) do
+            local use_mason = server.mason ~= false
+            server.mason = nil
+            vim.lsp.config(name, server)
+            table.insert(use_mason and ensure_installed or non_mason, name)
+        end
 
         require('mason-lspconfig').setup({
-            handlers = {
-                function(server_name)
-                    local server = servers[server_name] or {}
-                    server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-
-                    require('lspconfig')[server_name].setup(server)
-                end,
-            },
             ensure_installed = ensure_installed,
-            automatic_enable = true,
+            automatic_enable = true, -- enables every Mason-installed server
         })
+
+        -- Servers installed outside Mason (e.g. via rbenv/bundler)
+        vim.lsp.enable(non_mason)
     end,
 }

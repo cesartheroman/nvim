@@ -3,16 +3,11 @@ return {
     --    :Mason
     --
     --  You can press `g?` for help in this menu.
-    'williamboman/mason.nvim',
-    -- Load Mason only when needed
-    cmd = { 'Mason', 'MasonInstall', 'MasonUpdate' },
-    dependencies = {
-        'williamboman/mason-lspconfig.nvim',
-        'WhoIsSethDaniel/mason-tool-installer.nvim',
-    },
-    config = function()
-        -- Enable mason and configure icons
-        require('mason').setup({
+    {
+        'williamboman/mason.nvim',
+        -- Loaded by nvim-lspconfig (as a dependency) or by these commands
+        cmd = { 'Mason', 'MasonInstall', 'MasonUpdate' },
+        opts = {
             ui = {
                 icons = {
                     package_installed = '✓',
@@ -20,17 +15,20 @@ return {
                     package_uninstalled = '✗',
                 },
             },
-        })
-
-        -- For formatting
-        require('mason-tool-installer').setup({
+        },
+    },
+    -- Formatters/linters. Depends on mason (not the other way around) to avoid a
+    -- circular load between the two plugins.
+    {
+        'WhoIsSethDaniel/mason-tool-installer.nvim',
+        dependencies = { 'williamboman/mason.nvim' },
+        opts = {
             ensure_installed = {
                 'stylua',
                 'prettier',
-                'eslint_d',
-                'isort',
-                'black',
+                'blade-formatter', -- conform: blade
+                'phpstan', -- nvim-lint: php
             },
-        })
-    end,
+        },
+    },
 }

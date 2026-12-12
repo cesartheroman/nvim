@@ -18,4 +18,12 @@ require('lazy').setup({
     { import = 'plugins.lsp' },
 }, {
     rocks = { enabled = false },
+    install = { colorscheme = { 'nightfly' } },
+    change_detection = { notify = false }, -- don't pop a notification on every config save
+    performance = {
+        rtp = {
+            -- Built-in plugins you don't use. netrw is kept so `nvim <dir>` still works.
+            disabled_plugins = { 'gzip', 'tarPlugin', 'tohtml', 'tutor', 'zipPlugin' },
+        },
+    },
 })

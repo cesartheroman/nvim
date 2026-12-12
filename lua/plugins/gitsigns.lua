@@ -10,33 +10,26 @@ return {
             topdelete = { text = '‾' },
             changedelete = { text = '~' },
         },
+        -- Buffer-local hunk maps; runs for every buffer gitsigns attaches to.
+        -- Global git maps (<leader>gg, <leader>gf) live in keymaps.lua / telescope.lua.
         on_attach = function(bufnr)
-            local builtin = require('telescope.builtin')
             local gitsigns = require('gitsigns')
+            local map = function(lhs, rhs, desc)
+                vim.keymap.set('n', lhs, rhs, { buffer = bufnr, desc = desc })
+            end
 
-            vim.keymap.set('n', '<leader>gg', vim.cmd.Git, { desc = '[G]it Status' })
-            vim.keymap.set('n', '<leader>gf', builtin.git_files, { desc = '[G]it [F]iles' })
-            vim.keymap.set('n', '<leader>gp', gitsigns.preview_hunk, { buffer = bufnr, desc = '[G]it [P]review Hunk' })
-            vim.keymap.set(
-                'n',
-                '<leader>gb',
-                gitsigns.toggle_current_line_blame,
-                { buffer = bufnr, desc = '[G]it [B]lame' }
-            )
-            vim.keymap.set('n', '<leader>gsh', gitsigns.stage_hunk, { desc = '[G]it [S]tage [H]unk' })
-            vim.keymap.set('n', '<leader>gsu', gitsigns.reset_hunk, { desc = '[G]it [S]tage [U]ndo' })
-            vim.keymap.set('n', '<leader>gsb', gitsigns.stage_buffer, { desc = '[G]it [S]tage [B]uffer' })
-
-            vim.keymap.set('n', '<leader>gl', function()
+            map('<leader>gp', gitsigns.preview_hunk, '[G]it [P]review Hunk')
+            map('<leader>gb', gitsigns.toggle_current_line_blame, '[G]it [B]lame (toggle inline)')
+            map('<leader>gbp', gitsigns.blame_line, 'Show [G]it [B]lame [P]op-up')
+            map('<leader>gsh', gitsigns.stage_hunk, '[G]it [S]tage [H]unk (toggle)')
+            map('<leader>gsu', gitsigns.reset_hunk, '[G]it reset hunk (discards changes)')
+            map('<leader>gsb', gitsigns.stage_buffer, '[G]it [S]tage [B]uffer')
+            map('<leader>gl', function()
                 gitsigns.nav_hunk('prev')
-            end, { buffer = bufnr, desc = '[G]it [L]ast Hunk' })
-            vim.keymap.set('n', '<leader>gn', function()
+            end, '[G]it [L]ast Hunk')
+            map('<leader>gn', function()
                 gitsigns.nav_hunk('next')
-            end, { buffer = bufnr, desc = '[G]it [N]ext Hunk' })
-
-            vim.keymap.set('n', '<leader>gbp', function()
-                gitsigns.blame_line()
-            end, { desc = 'Show [G]it [B]lame [P]op-up' })
+            end, '[G]it [N]ext Hunk')
         end,
     },
 }

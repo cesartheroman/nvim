@@ -14,7 +14,7 @@ return {
             function()
                 require('auto-session').SaveSession()
             end,
-            desc = '[l]ist [s]essions',
+            desc = '[s]ession [s]ave',
         },
     },
     config = function()
@@ -23,7 +23,7 @@ return {
             auto_save = false,
             session_lens = {
                 buftypes_to_ignore = {},
-                load_on_setup = true,
+                load_on_setup = false, -- true would load Telescope at startup; the picker loads it on demand
                 mappings = {
                     alternate_session = { 'i', '<C-S>' },
                     copy_session = { 'i', '<C-Y>' },

@@ -19,8 +19,11 @@ vim.opt.mouse = 'a'
 vim.opt.showmode = false
 
 --  Sync clipboard between OS and Neovim.
+--  Scheduled after startup because detecting the clipboard provider is slow on macOS.
 --  See `:help 'clipboard'`
-vim.opt.clipboard = 'unnamedplus'
+vim.schedule(function()
+    vim.opt.clipboard = 'unnamedplus'
+end)
 
 -- Enable break indent
 vim.opt.breakindent = true
@@ -67,9 +70,6 @@ vim.opt.scrolloff = 8
 -- turn off swapfile
 vim.opt.swapfile = false
 
--- Set completeopt to have a better completion experience
-vim.opt.completeopt = 'menuone,noselect'
-
 -- Allow backspace on indent, end of line or insert mode start position
 vim.opt.backspace = 'indent,eol,start'
 
@@ -79,9 +79,11 @@ vim.opt.wrap = true
 vim.opt.termguicolors = true
 vim.opt.hlsearch = true
 
--- Set fold settings
--- These options were reccommended by nvim-ufo
--- See: https://github.com/kevinhwang91/nvim-ufo#minimal-configuration
+-- Folding: native treesitter folds (replaces nvim-ufo). Start with everything open.
+-- An empty foldtext shows the first folded line with its normal syntax highlighting.
+vim.opt.foldmethod = 'expr'
+vim.opt.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+vim.opt.foldtext = ''
 vim.opt.foldcolumn = '0'
 vim.opt.foldlevel = 99
 vim.opt.foldlevelstart = 99
