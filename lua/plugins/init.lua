@@ -12,6 +12,9 @@ return {
             { '<leader>vm', '<cmd>MaximizerToggle<CR>', desc = '[v]im [m]aximize split' },
         },
     },
+    -- Moved out of codecompanion's dependencies so they load independently
+    { 'folke/ts-comments.nvim', event = 'VeryLazy', opts = {} },
+    { 'kylechui/nvim-surround', event = 'VeryLazy', opts = {} },
     {
         'folke/todo-comments.nvim',
         event = 'BufReadPost',

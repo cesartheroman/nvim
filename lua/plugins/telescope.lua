@@ -54,7 +54,7 @@ return {
             -- You can put your default mappings / updates / etc. in here
             --  All the info you're looking for is in `:help telescope.setup()`
             defaults = {
-                path_display = { 'truncate ' },
+                path_display = { 'truncate' },
                 mappings = {
                     i = {
                         ['<C-k>'] = actions.move_selection_previous,

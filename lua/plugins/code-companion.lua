@@ -38,15 +38,6 @@ return {
                     })
                 end,
             },
-            {
-                'folke/ts-comments.nvim', -- Enhance Neovim's native comments
-                opts = {},
-                event = 'VeryLazy',
-            },
-            {
-                'kylechui/nvim-surround', -- Use vim commands to surround text, tags with brackets, parenthesis etc
-                config = true,
-            },
         },
         opts = {
             extensions = {
@@ -88,28 +79,19 @@ return {
                     return require('codecompanion.adapters').extend('gemini', {
                         env = {
                             api_key = 'GEMINI_API_KEY',
-                            model = 'gemini-2.5-flash-preview-05-20',
-                            -- model = 'gemini-2.5-pro-preview-05-06',
                         },
+                        -- Omit to use the adapter's current default model, or pin one:
+                        -- schema = { model = { default = '<model-id>' } },
                     })
                 end,
             },
             strategies = {
                 chat = {
-                    adapter = {
-                        name = 'gemini',
-                        model = 'gemini-2.5-flash-preview-05-20',
-                        -- model = 'gemini-2.5-pro-preview-05-06',
-                    },
+                    adapter = 'gemini',
                     keymaps = {
                         send = {
                             modes = {
                                 i = { '<C-CR>', '<C-s>' },
-                            },
-                        },
-                        completion = {
-                            modes = {
-                                i = '<C-<leader>>',
                             },
                         },
                     },
@@ -136,10 +118,7 @@ return {
                     },
                 },
                 inline = {
-                    adapter = {
-                        name = 'gemini',
-                        model = 'gemini-2.5-flash-preview-05-20',
-                    },
+                    adapter = 'gemini',
                 },
             },
         },

@@ -4,7 +4,8 @@ return {
     build = ':TSUpdate',
     event = { 'BufReadPre', 'BufNewFile' },
     dependencies = {
-        'windwp/nvim-ts-autotag',
+        -- The old treesitter `autotag` module was removed; it needs its own setup()
+        { 'windwp/nvim-ts-autotag', opts = {} },
         {
             'nvim-treesitter/nvim-treesitter-context',
             config = function()
@@ -49,7 +50,6 @@ return {
             additional_vim_regex_highlighting = { 'ruby' },
         },
         indent = { enable = true, disable = { 'ruby' } },
-        autotag = { enable = true },
         -- Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
         incremental_selection = {
             enable = true,

@@ -135,8 +135,6 @@ return {
         local capabilities = vim.lsp.protocol.make_client_capabilities()
         capabilities = vim.tbl_deep_extend('force', capabilities, require('cmp_nvim_lsp').default_capabilities())
 
-        local util = require('lspconfig/util')
-
         --  Add any additional override configuration in the following tables. Available keys are:
         --  - cmd (table): Override the default command used to start the server
         --  - filetypes (table): Override the default list of associated filetypes for the server
@@ -158,12 +156,9 @@ return {
                             callSnippet = 'Replace',
                         },
                         -- You can toggle below to ignore Lua_LS's noisy `missing-fields` warnings
-                        diagnostics = { disable = { 'missing-fields', 'inject-field' }, globals = 'vim' },
+                        diagnostics = { disable = { 'missing-fields', 'inject-field' }, globals = { 'vim' } },
                     },
-                    workspace = {
-                        -- Make the server aware of Neovim runtime files
-                        library = vim.api.nvim_get_runtime_file('', true),
-                    },
+                    -- Neovim runtime/plugin types are provided by lazydev.nvim
                 },
             },
 
@@ -234,13 +229,14 @@ return {
                 capabilities = capabilities,
                 cmd = { 'gopls' },
                 filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
-                root_dir = util.root_pattern('go.work', 'go.mod', '.git'),
+                root_markers = { 'go.work', 'go.mod', '.git' },
             },
 
             ruby_lsp = {
                 mason = false,
                 cmd = { 'ruby-lsp' },
-                settings = {
+                -- ruby-lsp reads these as initializationOptions, not settings
+                init_options = {
                     formatter = 'rubocop',
                     linters = { 'rubocop' },
                     addonSettings = {
@@ -249,17 +245,17 @@ return {
                             enablePendingMigrationsPrompt = false,
                         },
                     },
-                    capabilities = vim.tbl_deep_extend('force', {}, capabilities, {
-                        -- Disable in favor of solargraph's completion capabilities
-                        completionProvider = false,
-                    }),
                 },
+                on_attach = function(client)
+                    -- Disable in favor of solargraph's completion
+                    client.server_capabilities.completionProvider = nil
+                end,
             },
 
             solargraph = {
                 cmd = { 'solargraph', 'stdio' },
                 filetypes = { 'ruby', 'eruby' },
-                root_dir = require('lspconfig/util').root_pattern('Gemfile', '.git'),
+                root_markers = { 'Gemfile', '.git' },
                 settings = {
                     solargraph = {
                         -- Disable everything in favor of ruby_lsp, except completion
@@ -277,7 +273,7 @@ return {
                 capabilities = capabilities,
                 cmd = { 'intelephense', '--stdio' },
                 filetypes = { 'php' },
-                root_dir = util.root_pattern('composer.json', '.git'),
+                root_markers = { 'composer.json', '.git' },
                 settings = {
                     intelephense = {
                         diagnostics = {
@@ -319,19 +315,27 @@ return {
             },
         }
 
-        local ensure_installed = vim.tbl_keys(servers or {})
+        -- Shared defaults for every server
+        vim.lsp.config('*', { capabilities = capabilities })
+
+        -- mason-lspconfig v2 removed `handlers`; it now just calls vim.lsp.enable().
+        -- Register our overrides with Neovim's native config so they're merged
+        -- on top of nvim-lspconfig's defaults.
+        local ensure_installed = {}
+        local non_mason = {}
+        for name, server in pairs(servers) do
+            local use_mason = server.mason ~= false
+            server.mason = nil
+            vim.lsp.config(name, server)
+            table.insert(use_mason and ensure_installed or non_mason, name)
+        end
 
         require('mason-lspconfig').setup({
-            handlers = {
-                function(server_name)
-                    local server = servers[server_name] or {}
-                    server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-
-                    require('lspconfig')[server_name].setup(server)
-                end,
-            },
             ensure_installed = ensure_installed,
-            automatic_enable = true,
+            automatic_enable = true, -- enables every Mason-installed server
         })
+
+        -- Servers installed outside Mason (e.g. via rbenv/bundler)
+        vim.lsp.enable(non_mason)
     end,
 }

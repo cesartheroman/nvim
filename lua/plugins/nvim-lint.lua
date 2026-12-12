@@ -12,14 +12,12 @@ return {
             php = { 'phpstan' },
         }
 
-        -- Configure eslint_d with minimal arguments
-        lint.linters.eslint_d.args = {
-            '--format',
-            'json',
+        -- Extend (don't replace) the default args, which include `--stdin --stdin-filename <file>`
+        vim.list_extend(lint.linters.eslint_d.args, {
             '--quiet', -- Only report errors, not warnings
             '--rule',
             'linebreak-style: 0', -- This disables the linebreak-style rule
-        }
+        })
 
         -- Custom parser to silently ignore ESLint configuration errors
         lint.linters.eslint_d.parser = function(output, bufnr)
