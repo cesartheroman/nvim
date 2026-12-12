@@ -5,6 +5,7 @@ return {
     'stevearc/dressing.nvim',
     { 'folke/tokyonight.nvim', event = 'User LazyColorscheme' },
     { 'catppuccin/nvim', event = 'User LazyColorscheme' },
+    { 'Shatur/neovim-ayu', event = 'User LazyColorscheme' },
     {
         'szw/vim-maximizer',
         keys = {

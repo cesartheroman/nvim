@@ -305,6 +305,8 @@ return {
                 capabilities = capabilities,
             },
 
+            prismals = {},
+
             emmet_ls = {
                 capabilities = capabilities,
                 filetypes = {

@@ -9,15 +9,11 @@ return {
         end
         ---@diagnostic disable-next-line: duplicate-set-field
         require('mini.statusline').section_filename = function()
-            local filename = vim.fn.expand('%:t')
-            local parent_dir = vim.fn.expand('%:h:t')
-            return parent_dir .. '/' .. filename
+            return vim.fn.expand('%:~')
         end
         ---@diagnostic disable-next-line: duplicate-set-field
         require('mini.statusline').inactive = function()
-            local filename = vim.fn.expand('%:t')
-            local parent_dir = vim.fn.expand('%:h:t')
-            return parent_dir .. '/' .. filename
+            return vim.fn.expand('%:~')
         end
     end,
 }

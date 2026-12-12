@@ -27,7 +27,6 @@ return {
             ensure_installed = {
                 'stylua',
                 'prettier',
-                'eslint_d',
                 'isort',
                 'black',
             },

@@ -36,6 +36,8 @@ return {
             'blade',
             'php',
             'php_only',
+            'prisma',
+            'jsdoc',
         },
         -- Autoinstall languages that are not installed
         auto_install = true,
