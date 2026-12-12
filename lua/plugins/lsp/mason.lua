@@ -26,6 +26,8 @@ return {
             ensure_installed = {
                 'stylua',
                 'prettier',
+                'blade-formatter', -- conform: blade
+                'phpstan', -- nvim-lint: php
             },
         },
     },

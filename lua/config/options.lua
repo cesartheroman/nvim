@@ -79,9 +79,11 @@ vim.opt.wrap = true
 vim.opt.termguicolors = true
 vim.opt.hlsearch = true
 
--- Set fold settings
--- These options were reccommended by nvim-ufo
--- See: https://github.com/kevinhwang91/nvim-ufo#minimal-configuration
+-- Folding: native treesitter folds (replaces nvim-ufo). Start with everything open.
+-- An empty foldtext shows the first folded line with its normal syntax highlighting.
+vim.opt.foldmethod = 'expr'
+vim.opt.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+vim.opt.foldtext = ''
 vim.opt.foldcolumn = '0'
 vim.opt.foldlevel = 99
 vim.opt.foldlevelstart = 99
