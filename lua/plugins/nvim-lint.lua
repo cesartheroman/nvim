@@ -33,9 +33,12 @@ return {
         end
 
         local lint_augroup = vim.api.nvim_create_augroup('lint', { clear = true })
-        vim.api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost', 'InsertLeave' }, {
+        vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'InsertLeave' }, {
             group = lint_augroup,
-            callback = function()
+            callback = function(event)
+                if not lint.linters_by_ft[vim.bo[event.buf].filetype] then
+                    return
+                end
                 lint.try_lint(nil, { ignore_errors = true })
             end,
         })

@@ -1,5 +1,6 @@
 return {
     'neovim/nvim-lspconfig',
+    event = { 'BufReadPre', 'BufNewFile' },
     dependencies = {
         -- Automatically install LSPs and related tools to stdpath for Neovim
         'williamboman/mason.nvim',
@@ -238,7 +239,7 @@ return {
 
             ruby_lsp = {
                 mason = false,
-                cmd = { '/Users/davidroman/.rbenv/shims/ruby-lsp' },
+                cmd = { 'ruby-lsp' },
                 settings = {
                     formatter = 'rubocop',
                     linters = { 'rubocop' },
