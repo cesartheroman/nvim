@@ -14,7 +14,7 @@ return {
             function()
                 require('auto-session').SaveSession()
             end,
-            desc = '[l]ist [s]essions',
+            desc = '[s]ession [s]ave',
         },
     },
     config = function()

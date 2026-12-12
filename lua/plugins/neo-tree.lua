@@ -8,7 +8,7 @@ return {
             desc = 'Toggle Neotree',
         },
         {
-            '<leader>ef',
+            '<leader>E',
             '<cmd>Neotree reveal_force_cwd<CR>',
             desc = 'Reveal file in Neotree (CWD)',
         },

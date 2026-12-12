@@ -132,19 +132,19 @@ return {
             {
                 '<leader>ch',
                 '<cmd>CodeCompanionHistory<CR>',
-                desc = 'Open the action palette',
+                desc = 'CodeCompanion chat history',
                 mode = { 'n', 'v' },
             },
             {
                 '<leader>i',
                 '<cmd>CodeCompanion<CR>',
-                desc = 'Add code to a chat buffer',
+                desc = 'CodeCompanion inline prompt',
                 mode = { 'v' },
             },
             {
-                '<C-a>',
+                '<leader>cp', -- was <C-a>, which shadowed Vim's increment-number
                 '<cmd>CodeCompanionActions<CR>',
-                desc = 'Open the action palette',
+                desc = 'CodeCompanion action palette',
                 mode = { 'n', 'v' },
             },
         },

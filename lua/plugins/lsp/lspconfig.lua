@@ -303,6 +303,17 @@ return {
 
             prismals = {},
 
+            -- ESLint via the vscode-eslint language server (only attaches when the
+            -- project has an ESLint config). Code actions: fix / disable rule.
+            eslint = {
+                settings = {
+                    quiet = true, -- Only report errors, not warnings
+                    rulesCustomizations = {
+                        { rule = 'linebreak-style', severity = 'off' },
+                    },
+                },
+            },
+
             emmet_ls = {
                 capabilities = capabilities,
                 filetypes = {

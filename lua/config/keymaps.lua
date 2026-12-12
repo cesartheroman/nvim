@@ -31,8 +31,8 @@ vim.keymap.set('n', '<leader>bn', ':bnext<CR>', { desc = 'Buffer next' })
 -- Navigate previous buffer
 vim.keymap.set('n', '<leader>bp', ':bprev<CR>', { desc = 'Buffer prev' })
 
--- Preserve yanked/pasted content
-vim.keymap.set('v', 'p', '"_dP', { noremap = true, silent = true })
+-- Paste over a selection without yanking it (native visual `P`)
+vim.keymap.set('x', 'p', 'P', { desc = 'Paste without yanking selection' })
 
 -- Delete single char w/o copying into register
 vim.keymap.set('n', 'x', '"_x', { noremap = true, silent = true })
@@ -49,12 +49,7 @@ vim.keymap.set('n', '<C-d>', '<C-d>zz', { desc = 'Move down while keeping cursor
 vim.keymap.set('n', 'n', 'nzzzv')
 vim.keymap.set('n', 'N', 'Nzzzv')
 
--- Keybinds to make split navigation easier.
---  See `:help wincmd` for a list of all window commands
-vim.keymap.set('n', '<C-h>', '<C-w><C-h>', { desc = 'Move focus to the left window' })
-vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
-vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
-vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
+-- Split navigation (<C-h/j/k/l>) is provided by vim-tmux-navigator
 
 -- Window management
 vim.keymap.set('n', '<leader>sv', '<C-w>v', { desc = 'Spit window vertically' })
@@ -69,7 +64,7 @@ end, { desc = 'Go to previous [D]iagnostic message' })
 vim.keymap.set('n', ']d', function()
     vim.diagnostic.jump({ count = 1, float = true })
 end, { desc = 'Go to next [D]iagnostic message' })
-vim.keymap.set('n', '<leader>ee', vim.diagnostic.open_float, { desc = 'Show diagnostic [E]rror messages' })
+vim.keymap.set('n', '<leader>de', vim.diagnostic.open_float, { desc = 'Show [D]iagnostic [E]rror messages' })
 vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic [Q]uickfix list' })
 
 vim.keymap.set('n', ']t', function()
@@ -81,12 +76,12 @@ vim.keymap.set('n', '[t', function()
 end, { desc = 'Previous todo comment' })
 
 -- Keymaps for saving and quitting while working on laptop
-vim.keymap.set('n', '<C-s>', ':w<CR>', { noremap = true, silent = true })
-vim.keymap.set('i', '<C-s>', '<Esc>:w<CR>a', { noremap = true, silent = true })
-vim.keymap.set('v', '<C-s>', '<Esc>:w<CR>gv', { noremap = true, silent = true })
-vim.keymap.set('n', '<C-q>', ':q<CR>', { noremap = true, silent = true })
-vim.keymap.set('i', '<C-q>', '<Esc>:q<CR>a', { noremap = true, silent = true })
-vim.keymap.set('v', '<C-q>', '<Esc>:q<CR>gv', { noremap = true, silent = true })
+-- <cmd> runs without leaving the current mode, so the cursor/selection don't move
+vim.keymap.set({ 'n', 'i', 'x' }, '<C-s>', '<cmd>w<CR>', { desc = 'Save file' })
+vim.keymap.set({ 'n', 'i', 'x' }, '<C-q>', '<cmd>q<CR>', { desc = 'Quit window' })
+
+-- Git status (fugitive)
+vim.keymap.set('n', '<leader>gg', '<cmd>Git<CR>', { desc = '[G]it Status' })
 
 vim.keymap.set('n', '<leader>ux', function()
     -- Find the most recent buffer that is still ilsted but not curretnly visible
