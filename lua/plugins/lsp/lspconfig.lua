@@ -302,7 +302,9 @@ return {
 
         require('mason-lspconfig').setup({
             ensure_installed = ensure_installed,
-            automatic_enable = true, -- enables every Mason-installed server
+            -- Enables every Mason-installed server, except tools we only use as
+            -- formatters via conform (lspconfig now ships a `stylua` LSP config).
+            automatic_enable = { exclude = { 'stylua' } },
         })
 
         -- Servers installed outside Mason (e.g. via rbenv/bundler)
