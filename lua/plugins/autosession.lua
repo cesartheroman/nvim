@@ -35,6 +35,19 @@ return {
                 },
             },
             suppressed_dirs = { '~/', '~/Projects', '~/Downloads', '/' },
+            -- CodeCompanion agent panes can't be restored as managed agents; drop the
+            -- leftovers (a renamed buffer, or a bare `claude`/`codex` terminal) after a restore.
+            -- Use <leader>cr / <leader>cX to resume the agent instead.
+            post_restore_cmds = {
+                function()
+                    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+                        local name = vim.api.nvim_buf_get_name(buf)
+                        if name:match('%[CodeCompanion CLI%]') or name:match('^term://.*:[^:]*/?claude$') or name:match('^term://.*:[^:]*/?codex$') then
+                            pcall(vim.api.nvim_buf_delete, buf, { force = true })
+                        end
+                    end
+                end,
+            },
         })
 
         -- For better auto-session experience
