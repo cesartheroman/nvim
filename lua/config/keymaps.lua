@@ -57,6 +57,22 @@ vim.keymap.set('n', '<leader>sz', '<C-w>s', { desc = 'Spit window horizontally' 
 vim.keymap.set('n', '<leader>se', '<C-w>=', { desc = 'Make splits equal size' })
 vim.keymap.set('n', '<leader>sx', '<cmd>close<CR>', { desc = 'Close current split' })
 
+-- Resize splits with Shift+arrows (macOS takes Ctrl+arrows for Spaces/Mission Control).
+-- The arrow moves the split's border in that direction (like tmux), whichever pane you're in.
+-- Also in terminal mode, so the CodeCompanion agent pane can be resized from inside it.
+local function move_border(dir)
+    local vertical = dir == 'left' or dir == 'right'
+    local step = vertical and 4 or 2
+    -- Use the right/bottom border if there's a split beyond it, otherwise the left/top one
+    local has_next = vim.fn.winnr(vertical and 'l' or 'j') ~= vim.fn.winnr()
+    local grow = (dir == 'right' or dir == 'down') == has_next
+    vim.cmd((vertical and 'vertical ' or '') .. 'resize ' .. (grow and '+' or '-') .. step)
+end
+vim.keymap.set({ 'n', 't' }, '<S-Left>', function() move_border('left') end, { desc = 'Move split border left' })
+vim.keymap.set({ 'n', 't' }, '<S-Right>', function() move_border('right') end, { desc = 'Move split border right' })
+vim.keymap.set({ 'n', 't' }, '<S-Up>', function() move_border('up') end, { desc = 'Move split border up' })
+vim.keymap.set({ 'n', 't' }, '<S-Down>', function() move_border('down') end, { desc = 'Move split border down' })
+
 -- Diagnostic keymaps
 vim.keymap.set('n', '[d', function()
     vim.diagnostic.jump({ count = -1, float = true })
