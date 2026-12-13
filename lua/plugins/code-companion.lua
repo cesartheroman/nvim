@@ -57,6 +57,13 @@ return {
                     show_header_separator = false,
                     show_settings = false,
                 },
+                -- Agent pane: vertical by default; <leader>cw toggles horizontal (height used then)
+                cli = {
+                    window = {
+                        layout = 'vertical',
+                        height = 0.4,
+                    },
+                },
             },
             adapters = {
                 -- Subscription-backed agents over ACP (no API keys).
@@ -319,6 +326,28 @@ return {
                     require('codecompanion').cli('#{diagnostics} Can you fix these?', { focus = false, submit = true })
                 end,
                 desc = 'CLI agent: fix diagnostics',
+            },
+            {
+                '<leader>cw',
+                function()
+                    local window = require('codecompanion.config').display.cli.window
+                    local agent = require('codecompanion.interactions.cli').get_visible()
+                    local from_win = vim.api.nvim_get_current_win()
+                    local in_agent = agent and vim.api.nvim_get_current_buf() == agent.bufnr
+                    if agent then
+                        agent.ui:hide() -- hide with the current layout, before switching it
+                    end
+                    window.layout = window.layout == 'horizontal' and 'vertical' or 'horizontal'
+                    if agent then
+                        agent.ui:open()
+                        if not in_agent and vim.api.nvim_win_is_valid(from_win) then
+                            vim.api.nvim_set_current_win(from_win)
+                            vim.cmd('stopinsert')
+                        end
+                    end
+                    vim.notify('Agent pane: ' .. window.layout)
+                end,
+                desc = 'CLI agent: toggle vertical/horizontal pane',
             },
             {
                 '<leader>cv',
