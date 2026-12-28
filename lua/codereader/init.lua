@@ -12,9 +12,7 @@ local util = require('codereader.util')
 
 local M = {}
 
-M.config = {
-    trail = true, -- show the jump trail in the winbar
-}
+M.config = {}
 
 local function fg(name)
     return vim.api.nvim_get_hl(0, { name = name, link = false }).fg
@@ -41,9 +39,6 @@ local function highlights()
     set('CodeReaderFlash', { link = 'Visual' })
     set('CodeReaderBorder', { fg = fg('Function'), bg = bg('NormalFloat') })
     set('CodeReaderTitle', { fg = fg('Function'), bg = bg('NormalFloat'), bold = true })
-    set('CodeReaderTrail', { fg = fg('Comment') })
-    set('CodeReaderTrailHere', { fg = fg('Normal'), bold = true })
-    set('CodeReaderTrailSep', { fg = fg('NonText') })
 end
 
 ---Rows to talk about: the visual selection, else the definition under the cursor, else the line.
@@ -125,7 +120,7 @@ function M.collect()
     vim.notify(('Added %s:%d-%d to the next question (%d queued)'):format(blk.rel, l1, l2, #context.pending))
 end
 
----@param opts? { trail?: boolean }
+---@param opts? table
 function M.setup(opts)
     M.config = vim.tbl_extend('force', M.config, opts or {})
     highlights()
@@ -135,9 +130,6 @@ function M.setup(opts)
     })
     require('codereader.refs').setup()
     require('codereader.notes').setup()
-    if M.config.trail then
-        require('codereader.trail').setup()
-    end
 end
 
 return M
