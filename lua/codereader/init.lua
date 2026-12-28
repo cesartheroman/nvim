@@ -1,0 +1,143 @@
+-- codereader: select code, ask Claude about it, follow the answer around the codebase.
+--
+--   <leader>aa  ask about the selection (or the function under the cursor); answer floats at the code
+--   <leader>aA  same, but the answer goes straight to the chat buffer
+--   <leader>ae  explain the block            <leader>at  who calls this?
+--   <leader>ac  add another block to the next question's context
+--   <leader>an  save the last answer as a private note    <leader>al  list notes
+--   <leader>aq  reopen the last quick answer               <leader>ap  toggle the chat
+--   <leader>ar  agent refs in quickfix                     <leader>av  toggle ref annotations
+--   ]r / [r     step through the refs in the last answer
+local util = require('codereader.util')
+
+local M = {}
+
+M.config = {
+    trail = true, -- show the jump trail in the winbar
+}
+
+local function fg(name)
+    return vim.api.nvim_get_hl(0, { name = name, link = false }).fg
+end
+local function bg(name)
+    return vim.api.nvim_get_hl(0, { name = name, link = false }).bg
+end
+
+local function highlights()
+    local function set(name, val)
+        val.default = true
+        vim.api.nvim_set_hl(0, name, val)
+    end
+    local chip_bg = bg('Visual')
+    set('CodeReaderChip', { fg = fg('Normal'), bg = chip_bg })
+    set('CodeReaderChipTrail', { fg = fg('Type'), bg = chip_bg })
+    set('CodeReaderChipCallers', { fg = fg('DiagnosticWarn'), bg = chip_bg })
+    set('CodeReaderChipCalls', { fg = fg('Statement'), bg = chip_bg })
+    set('CodeReaderChipDim', { fg = fg('Comment'), bg = chip_bg, italic = true })
+    set('CodeReaderRefSign', { fg = fg('DiagnosticWarn') })
+    set('CodeReaderRefText', { fg = fg('DiagnosticWarn'), italic = true })
+    set('CodeReaderNoteText', { fg = fg('DiagnosticHint'), italic = true })
+    set('CodeReaderAsked', { fg = fg('Statement') })
+    set('CodeReaderFlash', { link = 'Visual' })
+    set('CodeReaderBorder', { fg = fg('Function'), bg = bg('NormalFloat') })
+    set('CodeReaderTitle', { fg = fg('Function'), bg = bg('NormalFloat'), bold = true })
+    set('CodeReaderTrail', { fg = fg('Comment') })
+    set('CodeReaderTrailHere', { fg = fg('Normal'), bold = true })
+    set('CodeReaderTrailSep', { fg = fg('NonText') })
+end
+
+---Rows to talk about: the visual selection, else the definition under the cursor, else the line.
+---@return integer bufnr, integer win, integer l1, integer l2
+local function target()
+    local bufnr, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+    if vim.fn.mode():match('[vV\22]') then
+        local a, b = vim.fn.line('v'), vim.fn.line('.')
+        vim.cmd('normal! \27')
+        return bufnr, win, math.min(a, b), math.max(a, b)
+    end
+    local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+    local s, e = util.enclosing_range(bufnr, row)
+    if s then
+        return bufnr, win, s + 1, e + 1
+    end
+    return bufnr, win, row + 1, row + 1
+end
+
+local function check_buf()
+    if not util.is_file_buf(vim.api.nvim_get_current_buf()) then
+        vim.notify('codereader works in file buffers', vim.log.levels.INFO)
+        return false
+    end
+    return true
+end
+
+---Ask about the selection. mode 'inline' (default) floats the answer; 'chat' opens the chat.
+---@param mode? 'inline'|'chat'
+function M.ask(mode)
+    if not check_buf() then
+        return
+    end
+    local bufnr, win, l1, l2 = target()
+    local prompt
+    local ctx = require('codereader.context').collect(bufnr, win, l1, l2, function()
+        if prompt then
+            prompt.redraw()
+        end
+    end)
+    prompt = require('codereader.prompt').open(ctx, function(question)
+        require('codereader.answer').ask(ctx, question, { mode = mode })
+    end)
+end
+
+---Ask a fixed question without the prompt.
+---@param question string
+function M.ask_preset(question)
+    if not check_buf() then
+        return
+    end
+    local bufnr, win, l1, l2 = target()
+    local sent = false
+    local ctx
+    ctx = require('codereader.context').collect(bufnr, win, l1, l2, function()
+        -- Wait for the LSP so callers/callees go along, then send once
+        if not sent and ctx and ctx.callers ~= nil and ctx.callees ~= nil then
+            sent = true
+            require('codereader.answer').ask(ctx, question)
+        end
+    end)
+    vim.defer_fn(function()
+        if not sent then
+            sent = true
+            require('codereader.answer').ask(ctx, question)
+        end
+    end, 1500)
+end
+
+---Queue the selection as extra context for the next question.
+function M.collect()
+    if not check_buf() then
+        return
+    end
+    local bufnr, _, l1, l2 = target()
+    local context = require('codereader.context')
+    local blk = context.block(bufnr, l1, l2)
+    table.insert(context.pending, blk)
+    vim.notify(('Added %s:%d-%d to the next question (%d queued)'):format(blk.rel, l1, l2, #context.pending))
+end
+
+---@param opts? { trail?: boolean }
+function M.setup(opts)
+    M.config = vim.tbl_extend('force', M.config, opts or {})
+    highlights()
+    vim.api.nvim_create_autocmd('ColorScheme', {
+        group = vim.api.nvim_create_augroup('CodeReaderHl', { clear = true }),
+        callback = highlights,
+    })
+    require('codereader.refs').setup()
+    require('codereader.notes').setup()
+    if M.config.trail then
+        require('codereader.trail').setup()
+    end
+end
+
+return M

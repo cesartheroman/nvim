@@ -1,3 +1,7 @@
+local claude_env = vim.fn.has('mac') == 1
+        and { CLAUDE_CODE_OAUTH_TOKEN = 'cmd:security find-generic-password -s claude-code-oauth -w' }
+    or nil
+
 return {
     {
         'olimorris/codecompanion.nvim',
@@ -69,13 +73,12 @@ return {
                 -- Subscription-backed agents over ACP (no API keys).
                 -- Bridges: npm i -g @agentclientprotocol/claude-agent-acp @agentclientprotocol/codex-acp
                 acp = {
-                    -- Claude Pro: OAuth token from `claude setup-token`, stored in the macOS Keychain.
-                    -- The ACP bridge doesn't reuse the interactive `claude` login.
+                    -- Claude Pro. macOS: OAuth token from `claude setup-token`, stored in the Keychain
+                    -- (the bridge can't read the interactive login there). Linux: the bridge reads
+                    -- the `claude` login from ~/.claude/.credentials.json, so no token is needed.
                     claude_code = function()
                         return require('codecompanion.adapters').extend('claude_code', {
-                            env = {
-                                CLAUDE_CODE_OAUTH_TOKEN = 'cmd:security find-generic-password -s claude-code-oauth -w',
-                            },
+                            env = claude_env,
                         })
                     end,
                     -- Same Claude login, pinned to Haiku: fast and light on Pro usage for inline edits
@@ -83,9 +86,7 @@ return {
                         return require('codecompanion.adapters').extend('claude_code', {
                             name = 'claude_haiku',
                             formatted_name = 'Claude Haiku',
-                            env = {
-                                CLAUDE_CODE_OAUTH_TOKEN = 'cmd:security find-generic-password -s claude-code-oauth -w',
-                            },
+                            env = claude_env,
                             defaults = {
                                 session_config_options = {
                                     model = 'haiku', -- Claude Code alias for the current Haiku

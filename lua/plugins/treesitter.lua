@@ -61,6 +61,32 @@ return {
             },
         },
     },
+    init = function()
+        -- Neovim 0.13 dropped the `all = false` option for query handlers: captures always arrive
+        -- as node lists. This nvim-treesitter commit still registers single-node handlers that
+        -- way, which breaks markdown code-block injections (#set-lang-from-info-string!) and with
+        -- them CodeCompanion's chat after any answer that has a code block. Give those handlers
+        -- the last node, as `all = false` used to. Safe to delete once nvim-treesitter is updated.
+        local query = vim.treesitter.query
+        for _, fname in ipairs({ 'add_directive', 'add_predicate' }) do
+            local orig = query[fname]
+            query[fname] = function(name, handler, opts)
+                if type(opts) == 'table' and opts.all == false then
+                    local single_node_handler = handler
+                    handler = function(match, ...)
+                        local single = setmetatable({}, {
+                            __index = function(_, id)
+                                local v = match[id]
+                                return type(v) == 'table' and v[#v] or v
+                            end,
+                        })
+                        return single_node_handler(single, ...)
+                    end
+                end
+                return orig(name, handler, opts)
+            end
+        end
+    end,
     config = function(_, opts)
         -- Configure the Blade parser
         local parser_config = require('nvim-treesitter.parsers').get_parser_configs()
