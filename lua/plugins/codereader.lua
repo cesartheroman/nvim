@@ -11,7 +11,7 @@ return {
     {
         dir = vim.fn.stdpath('config') .. '/lua/codereader', -- local module, nothing to install
         name = 'codereader',
-        event = 'VeryLazy', -- the winbar trail and note marks should be there before the first ask
+        event = 'VeryLazy', -- note marks should be there before the first ask
         dependencies = { 'olimorris/codecompanion.nvim' },
         opts = {},
         config = function(_, opts)
