@@ -20,7 +20,7 @@ M.state = {
     show = true,
     qf_id = nil, ---@type integer|nil
     win = nil, ---@type integer|nil window to jump in
-    asked = nil, ---@type { path: string, l1: integer, l2: integer }|nil
+    asked = nil, ---@type { bufnr: integer, l1: integer, l2: integer }|nil
 }
 
 local resolve_cache = {}
@@ -293,25 +293,48 @@ function M.set(refs)
     end
 end
 
----Mark the block that was asked about with a bar in the sign column.
----@param bufnr integer
----@param l1 integer
----@param l2 integer
-function M.mark_asked(bufnr, l1, l2)
+local function draw_asked()
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
         if vim.api.nvim_buf_is_loaded(buf) then
             vim.api.nvim_buf_clear_namespace(buf, ns_asked, 0, -1)
         end
     end
-    for l = l1, l2 do
+    local a = M.state.asked
+    if not (a and vim.api.nvim_buf_is_loaded(a.bufnr)) then
+        return
+    end
+    -- Hidden: plain marks with no sign still track the block through edits
+    local last = vim.api.nvim_buf_line_count(a.bufnr)
+    for l = math.max(1, a.l1), math.min(a.l2, last) do
         vim.api.nvim_buf_set_extmark(
-            bufnr,
+            a.bufnr,
             ns_asked,
             l - 1,
             0,
-            { sign_text = '▎', sign_hl_group = 'CodeReaderAsked', priority = 5 }
+            M.state.show and { sign_text = '▎', sign_hl_group = 'CodeReaderAsked', priority = 5 } or {}
         )
     end
+end
+
+---Where the asked bar sits now: its extmarks follow edits, the stored lines don't.
+local function sync_asked()
+    local a = M.state.asked
+    if not (a and vim.api.nvim_buf_is_loaded(a.bufnr)) then
+        return
+    end
+    local marks = vim.api.nvim_buf_get_extmarks(a.bufnr, ns_asked, 0, -1, {})
+    if #marks > 0 then
+        a.l1, a.l2 = marks[1][2] + 1, marks[#marks][2] + 1
+    end
+end
+
+---Mark the block that was asked about with a bar in the sign column.
+---@param bufnr integer
+---@param l1 integer
+---@param l2 integer
+function M.mark_asked(bufnr, l1, l2)
+    M.state.asked = { bufnr = bufnr, l1 = l1, l2 = l2 }
+    draw_asked()
 end
 
 ---A normal window to open refs in (never a float or a chat buffer).
@@ -428,8 +451,10 @@ function M.open_qf()
 end
 
 function M.toggle()
+    sync_asked()
     M.state.show = not M.state.show
     apply_all()
+    draw_asked()
     vim.notify('Agent ref annotations ' .. (M.state.show and 'on' or 'off'))
 end
 
