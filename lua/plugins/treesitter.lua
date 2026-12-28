@@ -1,6 +1,9 @@
 return {
     -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
+    -- The default branch is now `main`, a rewrite without nvim-treesitter.configs,
+    -- get_parser_configs() or incremental_selection. This config uses that old API.
+    branch = 'master',
     build = ':TSUpdate',
     event = { 'BufReadPre', 'BufNewFile' },
     dependencies = {
