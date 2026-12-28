@@ -7,6 +7,7 @@ return {
         spec = {
             { '[', group = 'prev' },
             { ']', group = 'next' },
+            { '<leader>a', group = 'ask (agent)' },
             { '<leader>b', group = 'buffer' },
             { '<leader>c', group = 'code / codecompanion' },
             { '<leader>d', group = 'document' },
