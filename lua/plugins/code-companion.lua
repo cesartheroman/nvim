@@ -1,6 +1,22 @@
-local claude_env = vim.fn.has('mac') == 1
-        and { CLAUDE_CODE_OAUTH_TOKEN = 'cmd:security find-generic-password -s claude-code-oauth -w' }
-    or nil
+-- macOS: the OAuth token from `claude setup-token`, if it's in the Keychain. Without it (and on
+-- Linux) the bridge uses your normal `claude` login.
+local function keychain_token()
+    if vim.fn.has('mac') == 0 then
+        return nil
+    end
+    local out = vim.fn.system({ 'security', 'find-generic-password', '-s', 'claude-code-oauth', '-w' })
+    out = vim.trim(out)
+    return vim.v.shell_error == 0 and out ~= '' and out or nil
+end
+
+local claude_env = {
+    -- Claude Code prefers an API key from the environment over your subscription. An exported
+    -- ANTHROPIC_API_KEY (for other tools) fails with "Invalid API key", so the bridge gets it empty.
+    ANTHROPIC_API_KEY = function()
+        return ''
+    end,
+    CLAUDE_CODE_OAUTH_TOKEN = keychain_token,
+}
 
 return {
     {
@@ -73,9 +89,9 @@ return {
                 -- Subscription-backed agents over ACP (no API keys).
                 -- Bridges: npm i -g @agentclientprotocol/claude-agent-acp @agentclientprotocol/codex-acp
                 acp = {
-                    -- Claude Pro. macOS: OAuth token from `claude setup-token`, stored in the Keychain
-                    -- (the bridge can't read the interactive login there). Linux: the bridge reads
-                    -- the `claude` login from ~/.claude/.credentials.json, so no token is needed.
+                    -- Claude Pro. macOS: OAuth token from `claude setup-token` in the Keychain when it's
+                    -- there (the bridge may not read the interactive login on macOS), else the `claude`
+                    -- login. Linux: the `claude` login from ~/.claude/.credentials.json.
                     claude_code = function()
                         return require('codecompanion.adapters').extend('claude_code', {
                             env = claude_env,
