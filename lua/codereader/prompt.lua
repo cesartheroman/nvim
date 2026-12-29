@@ -8,7 +8,9 @@ local ns = vim.api.nvim_create_namespace('codereader_prompt')
 
 ---@param ctx CodeReader.Ctx
 ---@param on_send fun(question: string)
-function M.open(ctx, on_send)
+---@param opts? { title?: string, footer?: string, text?: string }
+function M.open(ctx, on_send, opts)
+    opts = opts or {}
     local win = ctx.win
     local b = ctx.block
     local textoff = vim.fn.getwininfo(win)[1].textoff
@@ -23,9 +25,9 @@ function M.open(ctx, on_send)
         height = 2,
         style = 'minimal',
         border = 'rounded',
-        title = ' Ask Claude · this context goes along automatically ',
+        title = opts.title or ' Ask Claude · this context goes along automatically ',
         title_pos = 'left',
-        footer = ' <CR> send · <C-x> drop last chip · q cancel ',
+        footer = opts.footer or ' <CR> send · <C-x> drop last chip · q cancel ',
         footer_pos = 'right',
         zindex = 60,
     }
@@ -115,8 +117,11 @@ function M.open(ctx, on_send)
     vim.keymap.set('n', '<Esc>', close, o)
     vim.api.nvim_create_autocmd('WinLeave', { buffer = buf, once = true, callback = close })
 
+    if opts.text then
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, { opts.text })
+    end
     draw()
-    vim.cmd('startinsert')
+    vim.cmd('startinsert!')
     return { redraw = draw, close = close }
 end
 

@@ -24,6 +24,7 @@ local M = {}
 ---@field callees? { name: string, rel: string, lnum: integer }[] nil while loading
 ---@field extra CodeReader.Block[]
 ---@field dropped table<string, boolean>
+---@field tour? string set by a guided tour: where this question sits in the tour
 
 ---Blocks queued with <leader>ac for the next question.
 ---@type CodeReader.Block[]
@@ -313,6 +314,11 @@ function M.render(ctx, question, opts)
         end
         table.insert(v, '> - calls: ' .. table.concat(short, ', '))
     end
+    if ctx.tour then
+        table.insert(h, '')
+        table.insert(h, ctx.tour)
+        table.insert(v, '> - tour: ' .. ctx.tour:match('^[^\n]*'):gsub('^I am on a guided tour: ', ''))
+    end
     for _, blk in ipairs(ctx.extra) do
         table.insert(h, '')
         table.insert(h, 'Another block I want you to consider:')
@@ -338,5 +344,7 @@ function M.render(ctx, question, opts)
     table.insert(v, question)
     return table.concat(h, '\n'), table.concat(v, '\n')
 end
+
+M.fence = fence
 
 return M

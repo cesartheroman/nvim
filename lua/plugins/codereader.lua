@@ -79,6 +79,42 @@ return {
                 desc = 'Toggle ref annotations',
             },
             {
+                '<leader>ag',
+                function()
+                    require('codereader.tour').start()
+                end,
+                desc = 'Guided tour: walk me through…',
+            },
+            {
+                '<leader>aG',
+                function()
+                    require('codereader.tour').resume()
+                end,
+                desc = 'Resume tour / back to the current stop',
+            },
+            {
+                ']g',
+                function()
+                    require('codereader.tour').step(1)
+                end,
+                desc = 'Next tour stop',
+            },
+            {
+                '[g',
+                function()
+                    require('codereader.tour').step(-1)
+                end,
+                desc = 'Previous tour stop',
+            },
+            {
+                'go',
+                function()
+                    return require('codereader.tour').go_key()
+                end,
+                expr = true,
+                desc = 'Tour outline (during a tour)',
+            },
+            {
                 ']r',
                 function()
                     require('codereader.refs').step(1)

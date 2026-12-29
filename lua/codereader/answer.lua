@@ -3,6 +3,7 @@
 -- that same chat, so the thread (question, context, answer) carries over as is.
 local context = require('codereader.context')
 local refs = require('codereader.refs')
+local util = require('codereader.util')
 
 local M = {}
 
@@ -14,6 +15,8 @@ M.state = {
     done = false,
     float = nil, ---@type { win: integer, buf: integer, max_h: integer, width: integer }|nil
     timer = nil,
+    on_done = nil, ---@type fun(text: string)|nil called with the first answer, once it is complete
+    on_close = nil, ---@type fun()|nil called once when the float closes
 }
 
 local SPIN = { '⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏' }
@@ -32,7 +35,7 @@ end
 ---The latest LLM section of a chat buffer, as lines (nil before the reply starts).
 ---@param bufnr integer
 ---@return string[]|nil
-local function latest_reply(bufnr)
+function M.latest_reply(bufnr)
     if not vim.api.nvim_buf_is_valid(bufnr) then
         return nil
     end
@@ -67,7 +70,7 @@ end
 ---All LLM text in a chat, for parsing refs across the whole thread.
 ---@param chat CodeCompanion.Chat
 ---@return string
-local function all_llm_text(chat)
+function M.all_llm_text(chat)
     local parts = {}
     for _, msg in ipairs(chat.messages or {}) do
         if msg.role == 'llm' and type(msg.content) == 'string' and msg.content ~= '' then
@@ -96,6 +99,11 @@ function M.close_float()
         vim.api.nvim_win_close(M.state.float.win, true)
     end
     M.state.float = nil
+    local cb = M.state.on_close
+    M.state.on_close = nil
+    if cb then
+        cb()
+    end
 end
 
 local function set_title(title)
@@ -106,7 +114,7 @@ end
 
 -- ACP tool calls are rendered in the chat as one line, "**Kind** detail" (CodeCompanion's
 -- ui/tool_calls.lua), with Kind from the ACP tool kinds. They belong in the chat, not the float.
-local TOOL_KINDS = {
+M.TOOL_KINDS = {
     Read = true,
     Edit = true,
     Delete = true,
@@ -123,11 +131,11 @@ local TOOL_KINDS = {
 ---Drop tool-call lines (and the blank lines they leave) from a reply.
 ---@param lines string[]
 ---@return string[] prose, string|nil last_tool label of the last tool call, without markdown
-local function strip_tool_calls(lines)
+function M.strip_tool_calls(lines)
     local out, last_tool = {}, nil
     for _, l in ipairs(lines) do
         local kind, rest = l:match('^%*%*([%a ]+)%*%*(.*)$')
-        if kind and TOOL_KINDS[kind] then
+        if kind and M.TOOL_KINDS[kind] then
             last_tool = vim.trim(kind .. ' ' .. rest:gsub('\\(.)', '%1'))
         elseif not (vim.trim(l) == '' and (#out == 0 or vim.trim(out[#out]) == '')) then
             table.insert(out, l)
@@ -186,16 +194,11 @@ local function open_float(ctx)
         return
     end
     local b = ctx.block
-    local wtop = vim.fn.win_screenpos(win)[1]
-    local wh = vim.api.nvim_win_get_height(win)
-    local endpos = vim.fn.screenpos(win, b.l2, 1)
-    local startpos = vim.fn.screenpos(win, b.l1, 1)
     local textoff = vim.fn.getwininfo(win)[1].textoff
     local width = math.max(40, math.min(100, vim.api.nvim_win_get_width(win) - textoff - 4))
 
-    local cfg = {
-        relative = 'win',
-        win = win,
+    local cfg, max_h = util.anchor(win, b.l1, b.l2)
+    cfg = vim.tbl_extend('force', cfg, {
         width = width,
         height = 1,
         style = 'minimal',
@@ -205,31 +208,7 @@ local function open_float(ctx)
         footer = FOOTER,
         footer_pos = 'right',
         zindex = 60,
-    }
-    local max_h
-    local below = endpos.row > 0 and (wh - (endpos.row - wtop) - 3) or 0
-    local above = startpos.row > 0 and (startpos.row - wtop - 2) or 0
-    if below >= 8 or below >= above then
-        cfg.bufpos = { b.l2 - 1, 0 }
-        cfg.row, cfg.col = 1, 0
-        max_h = math.max(3, below)
-    else
-        cfg.bufpos = { b.l1 - 1, 0 }
-        cfg.anchor = 'SW'
-        cfg.row, cfg.col = 0, 0
-        max_h = math.max(3, above)
-    end
-    if math.max(below, above) < 8 and wh >= 12 then
-        -- Not enough room beside the block: float over the top of the window instead
-        cfg.bufpos, cfg.anchor = nil, nil
-        cfg.row, cfg.col = 0, textoff
-        max_h = wh - 4
-    elseif endpos.row == 0 and startpos.row == 0 then
-        -- Block scrolled out of view: put it under the cursor instead
-        cfg.bufpos, cfg.anchor = nil, nil
-        cfg.relative, cfg.row, cfg.col = 'cursor', 1, 0
-        max_h = math.floor(wh / 2)
-    end
+    })
 
     local buf = vim.api.nvim_create_buf(false, true)
     vim.bo[buf].bufhidden = 'wipe'
@@ -263,9 +242,9 @@ local function refresh_from_buffer()
     if not chat or not float_valid() then
         return
     end
-    local lines = latest_reply(chat.bufnr)
+    local lines = M.latest_reply(chat.bufnr)
     if lines and #lines > 0 then
-        local prose, last_tool = strip_tool_calls(lines)
+        local prose, last_tool = M.strip_tool_calls(lines)
         M.state.text = table.concat(prose, '\n')
         if #prose == 0 and last_tool then
             -- Still looking around: show what the agent is doing instead of an empty float
@@ -278,13 +257,19 @@ end
 local function on_completed(chat, data)
     if chat ~= M.state.chat then
         -- A follow-up in an older chat: still refresh that thread's refs
-        refs.set(refs.parse(all_llm_text(chat), M.state.ctx and M.state.ctx.root or vim.uv.cwd()))
+        refs.set(refs.parse(M.all_llm_text(chat), M.state.ctx and M.state.ctx.root or vim.uv.cwd()))
         return
     end
     M.state.done = true
     stop_timer()
     local root = M.state.ctx and M.state.ctx.root or vim.uv.cwd()
-    refs.set(refs.parse(all_llm_text(chat), root))
+    local text = M.all_llm_text(chat)
+    refs.set(refs.parse(text, root))
+    local on_done = M.state.on_done
+    M.state.on_done = nil
+    if on_done and not (data and data.status == 'error') then
+        on_done(text)
+    end
     if float_valid() then
         refresh_from_buffer()
         if data and data.status == 'error' then
@@ -299,7 +284,7 @@ end
 ---Ask a question about the context.
 ---@param ctx CodeReader.Ctx
 ---@param question string
----@param opts? { mode?: 'inline'|'chat' }
+---@param opts? { mode?: 'inline'|'chat', on_done?: fun(text: string), on_close?: fun() }
 function M.ask(ctx, question, opts)
     opts = opts or {}
     local inline = opts.mode ~= 'chat'
@@ -319,6 +304,7 @@ function M.ask(ctx, question, opts)
 
     M.close_float()
     M.state.ctx, M.state.question, M.state.text, M.state.done = ctx, question, '', false
+    M.state.on_done = opts.on_done
 
     local chat = cc.chat({
         messages = {
@@ -347,6 +333,7 @@ function M.ask(ctx, question, opts)
 
     if inline then
         open_float(ctx)
+        M.state.on_close = opts.on_close
         local pending = false
         vim.api.nvim_buf_attach(chat.bufnr, false, {
             on_lines = function()

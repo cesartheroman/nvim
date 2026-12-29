@@ -25,6 +25,7 @@ end
 ---@field body string[]
 ---@field file string note file
 ---@field line integer header line in the note file
+---@field tour? table a saved guided tour (replayed instead of jumping)
 
 ---Parse a note file into entries.
 ---@param file string
@@ -47,6 +48,7 @@ function M.read(file)
                 if okj then
                     cur.rel, cur.l1, cur.l2, cur.symbol, cur.date =
                         m.rel, m.l1, m.l2, m.symbol ~= vim.NIL and m.symbol or nil, m.date
+                    cur.tour = type(m.tour) == 'table' and m.tour or nil
                 end
             elseif cur.question == '' and line:match('^%*%*Q:%*%* ') then
                 cur.question = line:gsub('^%*%*Q:%*%* ', '')
@@ -115,7 +117,7 @@ function M.apply(bufnr)
         vim.api.nvim_buf_set_extmark(bufnr, ns, locate(bufnr, note) - 1, 0, {
             sign_text = '✎',
             sign_hl_group = 'CodeReaderNoteText',
-            virt_text = { { '✎ note: ' .. q, 'CodeReaderNoteText' } },
+            virt_text = { { (note.tour and '✎ tour: ' or '✎ note: ') .. q, 'CodeReaderNoteText' } },
             virt_text_pos = 'eol',
             priority = 15,
         })
@@ -132,8 +134,34 @@ local function strip_context(text)
     return vim.trim(table.concat(out, '\n'))
 end
 
----Save the latest ask's thread as a note pinned to its block.
+---Append a note entry to the note file for a source file, and redraw its marks.
+---@param root string
+---@param rel string
+---@param entry string[]
+---@return string file
+function M.append(root, rel, entry)
+    local file = M.dir(root) .. '/' .. rel .. '.md'
+    vim.fn.mkdir(vim.fn.fnamemodify(file, ':h'), 'p')
+    local existing = vim.uv.fs_stat(file) and vim.fn.readfile(file) or {}
+    if #existing > 0 and existing[#existing] ~= '' then
+        table.insert(existing, '')
+    end
+    vim.list_extend(existing, entry)
+    vim.fn.writefile(existing, file)
+    local bufnr = vim.fn.bufnr(root .. '/' .. rel)
+    if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
+        M.apply(bufnr)
+    end
+    return file
+end
+
+---Save the latest ask's thread as a note pinned to its block. During a guided tour (with no
+---answer open) this saves the tour instead.
 function M.save()
+    local tour = package.loaded['codereader.tour']
+    if tour and tour.wants_save() then
+        return tour.save_note()
+    end
     local st = require('codereader.answer').state
     local chat, ctx = st.chat, st.ctx
     if not chat or not ctx then
@@ -188,14 +216,7 @@ function M.save()
     vim.list_extend(entry, body)
     table.insert(entry, '')
 
-    local file = M.dir(ctx.root) .. '/' .. b.rel .. '.md'
-    vim.fn.mkdir(vim.fn.fnamemodify(file, ':h'), 'p')
-    local existing = vim.uv.fs_stat(file) and vim.fn.readfile(file) or {}
-    if #existing > 0 and existing[#existing] ~= '' then
-        table.insert(existing, '')
-    end
-    vim.list_extend(existing, entry)
-    vim.fn.writefile(existing, file)
+    local file = M.append(ctx.root, b.rel, entry)
     if vim.api.nvim_buf_is_valid(b.bufnr) then
         M.apply(b.bufnr)
     end
@@ -203,6 +224,9 @@ function M.save()
 end
 
 local function jump(note, root)
+    if note.tour then
+        return require('codereader.tour').replay(note.tour, root)
+    end
     local path = root .. '/' .. note.rel
     require('codereader.refs').jump({ path = path, rel = note.rel, lnum = note.l1, note = '' })
     local bufnr = vim.api.nvim_get_current_buf()
@@ -219,7 +243,12 @@ function M.list()
         return vim.notify('No notes for this repo yet. <leader>an saves the last answer.', vim.log.levels.INFO)
     end
     local function label(n)
-        return ('%s:%d  %s'):format(n.rel, n.l1, n.question ~= '' and n.question or n.title)
+        return ('%s:%d  %s%s'):format(
+            n.rel,
+            n.l1,
+            n.tour and '▶ tour: ' or '',
+            n.question ~= '' and n.question or n.title
+        )
     end
     local ok = pcall(require, 'telescope')
     if not ok then

@@ -8,6 +8,8 @@
 --   <leader>aq  reopen the last quick answer               <leader>ap  toggle the chat
 --   <leader>ar  agent refs in quickfix                     <leader>av  toggle ref annotations
 --   ]r / [r     step through the refs in the last answer
+--   <leader>ag  guided tour: ask how something works, walk the code stop by stop
+--   ]g / [g     next / previous tour stop      go  tour outline     <leader>aG  resume the tour
 local util = require('codereader.util')
 
 local M = {}
@@ -19,6 +21,19 @@ local function fg(name)
 end
 local function bg(name)
     return vim.api.nvim_get_hl(0, { name = name, link = false }).bg
+end
+
+---Mix two 0xRRGGBB colors: `a` at weight w over `b`.
+local function blend(a, b, w)
+    if not a or not b then
+        return nil
+    end
+    local out = 0
+    for shift = 16, 0, -8 do
+        local ca, cb = bit.band(bit.rshift(a, shift), 0xff), bit.band(bit.rshift(b, shift), 0xff)
+        out = out + bit.lshift(math.floor(ca * w + cb * (1 - w) + 0.5), shift)
+    end
+    return out
 end
 
 local function highlights()
@@ -39,11 +54,16 @@ local function highlights()
     set('CodeReaderFlash', { link = 'Visual' })
     set('CodeReaderBorder', { fg = fg('Function'), bg = bg('NormalFloat') })
     set('CodeReaderTitle', { fg = fg('Function'), bg = bg('NormalFloat'), bold = true })
+    set('CodeReaderTourSign', { fg = fg('DiagnosticHint') })
+    set('CodeReaderTourRisk', { fg = fg('DiagnosticWarn') })
+    set('CodeReaderTourLine', { bg = blend(fg('DiagnosticHint'), bg('Normal'), 0.12) or bg('CursorLine') })
+    set('CodeReaderTourBorder', { fg = fg('DiagnosticHint'), bg = bg('NormalFloat') })
+    set('CodeReaderTourTitle', { fg = fg('DiagnosticHint'), bg = bg('NormalFloat'), bold = true })
 end
 
 ---Rows to talk about: the visual selection, else the definition under the cursor, else the line.
 ---@return integer bufnr, integer win, integer l1, integer l2
-local function target()
+function M.target()
     local bufnr, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
     if vim.fn.mode():match('[vV\22]') then
         local a, b = vim.fn.line('v'), vim.fn.line('.')
@@ -66,22 +86,44 @@ local function check_buf()
     return true
 end
 
+---The running guided tour, if any.
+local function touring()
+    local tour = package.loaded['codereader.tour']
+    return tour and tour.active() and tour or nil
+end
+
+---During a tour, a question carries the tour along, and its answer can add a detour stop.
+---@param ctx CodeReader.Ctx
+---@param opts table answer.ask options
+---@return table
+local function with_tour(ctx, opts)
+    local tour = touring()
+    if tour then
+        ctx.tour = tour.context_text()
+        opts.on_done = tour.on_answer
+        opts.on_close = tour.on_answer_closed
+        tour.hide_float()
+    end
+    return opts
+end
+
 ---Ask about the selection. mode 'inline' (default) floats the answer; 'chat' opens the chat.
 ---@param mode? 'inline'|'chat'
 function M.ask(mode)
     if not check_buf() then
         return
     end
-    local bufnr, win, l1, l2 = target()
+    local bufnr, win, l1, l2 = M.target()
     local prompt
     local ctx = require('codereader.context').collect(bufnr, win, l1, l2, function()
         if prompt then
             prompt.redraw()
         end
     end)
+    local tour = touring()
     prompt = require('codereader.prompt').open(ctx, function(question)
-        require('codereader.answer').ask(ctx, question, { mode = mode })
-    end)
+        require('codereader.answer').ask(ctx, question, with_tour(ctx, { mode = mode }))
+    end, tour and { title = ' Ask Claude · about this tour stop (an answer can add a detour) ' } or nil)
 end
 
 ---Ask a fixed question without the prompt.
@@ -90,20 +132,20 @@ function M.ask_preset(question)
     if not check_buf() then
         return
     end
-    local bufnr, win, l1, l2 = target()
+    local bufnr, win, l1, l2 = M.target()
     local sent = false
     local ctx
     ctx = require('codereader.context').collect(bufnr, win, l1, l2, function()
         -- Wait for the LSP so callers/callees go along, then send once
         if not sent and ctx and ctx.callers ~= nil and ctx.callees ~= nil then
             sent = true
-            require('codereader.answer').ask(ctx, question)
+            require('codereader.answer').ask(ctx, question, with_tour(ctx, {}))
         end
     end)
     vim.defer_fn(function()
         if not sent then
             sent = true
-            require('codereader.answer').ask(ctx, question)
+            require('codereader.answer').ask(ctx, question, with_tour(ctx, {}))
         end
     end, 1500)
 end
@@ -113,7 +155,7 @@ function M.collect()
     if not check_buf() then
         return
     end
-    local bufnr, _, l1, l2 = target()
+    local bufnr, _, l1, l2 = M.target()
     local context = require('codereader.context')
     local blk = context.block(bufnr, l1, l2)
     table.insert(context.pending, blk)

@@ -127,6 +127,44 @@ function M.enclosing_range(bufnr, row)
     end
 end
 
+---Where to put a float next to rows l1..l2 (1-based) of a window: under the block, above it,
+---over the top of the window when neither side has room, or under the cursor when the block
+---is off screen.
+---@param win integer
+---@param l1 integer
+---@param l2 integer
+---@return table cfg position fields for nvim_open_win, integer max_h rows available
+function M.anchor(win, l1, l2)
+    local wtop = vim.fn.win_screenpos(win)[1]
+    local wh = vim.api.nvim_win_get_height(win)
+    local endpos = vim.fn.screenpos(win, l2, 1)
+    local startpos = vim.fn.screenpos(win, l1, 1)
+    local textoff = vim.fn.getwininfo(win)[1].textoff
+    local cfg = { relative = 'win', win = win }
+    local max_h
+    local below = endpos.row > 0 and (wh - (endpos.row - wtop) - 3) or 0
+    local above = startpos.row > 0 and (startpos.row - wtop - 2) or 0
+    if below >= 8 or below >= above then
+        cfg.bufpos, cfg.row, cfg.col = { l2 - 1, 0 }, 1, 0
+        max_h = math.max(3, below)
+    else
+        cfg.bufpos, cfg.anchor, cfg.row, cfg.col = { l1 - 1, 0 }, 'SW', 0, 0
+        max_h = math.max(3, above)
+    end
+    if math.max(below, above) < 8 and wh >= 12 then
+        -- Not enough room beside the block: float over the top of the window instead
+        cfg.bufpos, cfg.anchor = nil, nil
+        cfg.row, cfg.col = 0, textoff
+        max_h = wh - 4
+    elseif endpos.row == 0 and startpos.row == 0 then
+        -- Block scrolled out of view: put it under the cursor instead
+        cfg.bufpos, cfg.anchor = nil, nil
+        cfg.relative, cfg.win, cfg.row, cfg.col = 'cursor', nil, 1, 0
+        max_h = math.floor(wh / 2)
+    end
+    return cfg, max_h
+end
+
 ---Trimmed line text, for short labels.
 ---@param bufnr integer
 ---@param row integer 0-based
